@@ -1,35 +1,481 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shane Spreed</title>
 <style>
-body.dark, body.dark * {
-	color:#aaa;
-	background-color:#000;
+/* ============================ THEME VARIABLES ============================ */
+:root, [data-theme="light"]{
+  --bg:#f6f7f9;          --surface:#ffffff;     --surface-2:#eef0f4;
+  --text:#1c2430;        --text-muted:#5b6675;  --border:#d8dde6;
+  --accent:#2f6df6;      --accent-contrast:#ffffff;
+  --accent-soft:#e7efff;
+  --pivot:#d92b2b;
+  --reader-bg:#ffffff;   --reader-text:#10151c;
+  --focus-line:#c9d2e0;
+  --track:#e2e6ee;       --fill:var(--accent);
+  --ok:#1f9d57;          --danger:#d33b3b;
+  --shadow:0 1px 3px rgba(20,30,50,.08), 0 4px 16px rgba(20,30,50,.06);
 }
-#outp {
-	font-size:60pt;
-	display:inline;
-	left: 50%;
-	margin-left: -200px;
-	position:relative;
+[data-theme="dark"]{
+  --bg:#0e1116;          --surface:#171b22;     --surface-2:#1f242d;
+  --text:#e6e9ee;        --text-muted:#9aa4b2;  --border:#2a313c;
+  --accent:#5b8cff;      --accent-contrast:#0e1116; --accent-soft:#1b2740;
+  --pivot:#ff6a5e;
+  --reader-bg:#10141b;   --reader-text:#f0f3f8;
+  --focus-line:#2c3543;
+  --track:#232a34;       --fill:var(--accent);
+  --shadow:0 1px 3px rgba(0,0,0,.5), 0 6px 20px rgba(0,0,0,.4);
 }
-#outpstack {
-	color:firebrick;
-	width:100px;
-	text-align:right;
-	display:inline-block;
+[data-theme="sepia"]{
+  --bg:#efe6d4;          --surface:#f6efe0;     --surface-2:#e9dec8;
+  --text:#43382a;        --text-muted:#7a6c56;  --border:#d8c8a8;
+  --accent:#a8632a;      --accent-contrast:#fff8ec; --accent-soft:#f0e2c6;
+  --pivot:#b03a1a;
+  --reader-bg:#f6efe0;   --reader-text:#352c20;
+  --focus-line:#d3c1a0;
+  --track:#ddcfb2;       --fill:var(--accent);
+  --shadow:0 1px 3px rgba(80,60,30,.12), 0 4px 16px rgba(80,60,30,.10);
 }
-#outpword {
-	text-align:left;
+
+/* Font stacks (local only — no @font-face / no imports) */
+:root{
+  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", "Liberation Serif", Cambria, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --font-dys: "OpenDyslexic", "Open Dyslexic", "Comic Sans MS", "Comic Neue", "Trebuchet MS", Verdana, sans-serif;
+
+  /* Spacing / scale tokens */
+  --gap:16px; --gap-sm:8px; --radius:10px; --radius-sm:6px; --ctl-h:44px;
+  --panel-w:320px;
+
+  /* Reading display (set live from JS) */
+  --reading-size:60px;
+  --reading-width:700px;
+  --reading-align:center;
+  --reading-font:var(--font-sans);
+}
+
+*{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  background:var(--bg); color:var(--text);
+  font-family:var(--ui-font); margin:0;
+  transition:background .2s,color .2s;
+}
+
+/* ============================ LAYOUT SHELL ============================ */
+.app{ max-width:1200px; margin:0 auto; padding-bottom:48px; }
+
+.app-header{
+  display:flex; align-items:center; justify-content:space-between; gap:var(--gap);
+  padding:14px var(--gap); position:sticky; top:0; z-index:5;
+  background:var(--surface); border-bottom:1px solid var(--border);
+}
+.app-header h1{ font-size:20px; margin:0; letter-spacing:-.01em; }
+.header-actions{ display:flex; align-items:center; gap:var(--gap-sm); }
+
+.theme-switch{ display:inline-flex; border:1px solid var(--border); border-radius:999px; overflow:hidden; }
+.theme-switch button{ border:0; background:transparent; padding:6px 12px; cursor:pointer; color:var(--text-muted); font:600 13px var(--ui-font); }
+.theme-switch button[aria-pressed="true"]{ background:var(--accent); color:var(--accent-contrast); }
+
+.app-grid{
+  display:grid;
+  grid-template-columns:var(--panel-w) 1fr;
+  gap:var(--gap);
+  padding:var(--gap);
+  align-items:start;
+}
+
+/* ============================ PANELS ============================ */
+.panel,.settings-panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:16px;
+}
+.settings-panel{
+  position:sticky; top:calc(var(--gap) + 56px);
+  align-self:start;
+  max-height:calc(100dvh - 2*var(--gap) - 56px);
+  overflow:auto;
+}
+
+.ctl-group{ padding:12px 0; border-top:1px solid var(--border); }
+.ctl-group:first-child{ border-top:0; padding-top:0; }
+.ctl-group > h3{ font:600 12px/1 var(--ui-font); letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); margin:0 0 8px; }
+.ctl-row{ display:grid; grid-template-columns:1fr auto; align-items:center; gap:var(--gap-sm); margin:8px 0; }
+.ctl-row.stack{ grid-template-columns:1fr; }
+.helper{ font-size:12px; color:var(--text-muted); margin-top:2px; }
+label{ font-size:13px; }
+
+.field{
+  width:100%; height:36px; padding:0 10px;
+  background:var(--surface); color:var(--text);
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  font:14px var(--ui-font);
+}
+select.field{ appearance:none; }
+input[type=range]{ width:100%; accent-color:var(--accent); height:auto; }
+input[type=checkbox]{ accent-color:var(--accent); width:18px; height:18px; }
+input[type=number].field{ width:72px; }
+
+.dual{ display:grid; grid-template-columns:64px 1fr; gap:var(--gap-sm); align-items:center; }
+.dual input[type=number]{ width:100%; }
+
+.rate-badge{ font-size:11px; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); display:inline-block; }
+
+/* Visually-hidden but available to assistive tech */
+.sr-only{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}
+
+/* ============================ READER AREA ============================ */
+.reader-area{ min-width:0; }
+
+/* Focus / fullscreen mode: fill the screen with stage + progress + controls visible. */
+.reader-area:fullscreen,
+.reader-area:-webkit-full-screen{
+  background:var(--reader-bg);
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  padding:24px; box-sizing:border-box; gap:var(--gap);
+}
+.reader-area:fullscreen .reader-stage,
+.reader-area:-webkit-full-screen .reader-stage{ flex:1 1 auto; width:100%; }
+.reader-area:fullscreen .progress-wrap,
+.reader-area:fullscreen .reader-controls,
+.reader-area:-webkit-full-screen .progress-wrap,
+.reader-area:-webkit-full-screen .reader-controls{ width:100%; max-width:1100px; }
+.reader-area:fullscreen .io-panel,
+.reader-area:-webkit-full-screen .io-panel{ display:none; }
+
+.reader-stage{
+  background:var(--reader-bg);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  min-height:clamp(180px,32dvh,360px);
+  display:flex; align-items:center; justify-content:center;
+  padding:24px; overflow:hidden; position:relative;
+  width:100%;
+}
+.reader-stage .chunk{
+  max-width:var(--reading-width);
+  width:100%;
+  font-family:var(--reading-font);
+  font-size:var(--reading-size);
+  line-height:1.25;
+  color:var(--reader-text);
+  text-align:var(--reading-align);
+  word-break:keep-all; white-space:normal;
+}
+.chunk .pivot{ color:var(--pivot); font-weight:700; }
+.chunk.hint{ font-size:18px; color:var(--text-muted); font-family:var(--ui-font); }
+.chunk.countdown{ font-size:clamp(60px,18vw,140px); font-weight:700; color:var(--accent); font-family:var(--ui-font); }
+.chunk.done{ opacity:.55; }
+
+/* Center-focus guide lines */
+.center-focus::before,.center-focus::after{
+  content:""; position:absolute; left:50%; transform:translateX(-50%);
+  width:2px; height:14px; background:var(--focus-line);
+}
+.center-focus::before{ top:14px; }
+.center-focus::after{ bottom:14px; }
+
+/* Progress */
+.progress-wrap{ margin-top:var(--gap); }
+.progress-bar{ height:8px; background:var(--track); border-radius:999px; overflow:hidden; }
+.progress-fill{ height:100%; width:0%; background:var(--fill); border-radius:999px; transition:width .12s linear; }
+.read-indicators{ display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--text-muted); margin-top:8px; align-items:center; }
+.read-indicators b{ color:var(--text); font-weight:600; }
+
+/* Controls */
+.reader-controls{ display:flex; flex-wrap:wrap; gap:var(--gap-sm); margin-top:var(--gap); justify-content:center; }
+.btn{
+  height:var(--ctl-h); padding:0 16px; min-width:44px;
+  font:600 14px/1 var(--ui-font);
+  background:var(--surface-2); color:var(--text);
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  transition:background .15s,border-color .15s,transform .05s;
+}
+.btn:hover{ background:var(--accent-soft); border-color:var(--accent); }
+.btn:active{ transform:translateY(1px); }
+.btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.btn[disabled]{ opacity:.45; cursor:not-allowed; }
+.btn-primary{ background:var(--accent); color:var(--accent-contrast); border-color:var(--accent); }
+.btn-primary:hover{ filter:brightness(1.06); background:var(--accent); }
+.btn-danger{ color:var(--danger); border-color:var(--danger); background:transparent; }
+.btn-danger:hover{ background:transparent; border-color:var(--danger); filter:brightness(1.05); }
+.btn-icon{ padding:0; width:var(--ctl-h); }
+
+/* Collapsible IO panel */
+.io-panel{ margin-top:var(--gap); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:8px 16px 16px; }
+.io-panel > summary{ cursor:pointer; font-weight:600; padding:8px 0; list-style:none; display:flex; align-items:center; gap:8px; }
+.io-panel > summary::-webkit-details-marker{ display:none; }
+.io-panel > summary::before{ content:"\25B8"; transition:transform .15s; display:inline-block; }
+.io-panel[open] > summary::before{ transform:rotate(90deg); }
+.textarea{
+  width:100%; min-height:160px; resize:vertical; padding:12px;
+  font:14px/1.5 var(--font-mono); background:var(--surface);
+  color:var(--text); border:1px solid var(--border); border-radius:var(--radius-sm);
+}
+.text-tools{ display:flex; flex-wrap:wrap; gap:var(--gap-sm); margin-top:8px; align-items:center; }
+.text-stats{ font-size:12px; color:var(--text-muted); margin-right:auto; }
+.btn-sm{ height:34px; padding:0 12px; font-size:13px; }
+.toast{
+  position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px);
+  background:var(--text); color:var(--bg); padding:10px 18px; border-radius:999px;
+  font:600 13px var(--ui-font); opacity:0; pointer-events:none; transition:opacity .2s,transform .2s; z-index:50;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* Practice area */
+.practice-area{ margin-top:var(--gap); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; }
+.practice-area h2{ font-size:15px; margin:0 0 4px; }
+.practice-area .q{ margin:4px 0 10px; font-size:15px; }
+.practice-area ol{ padding-left:1.4em; margin:0; }
+.practice-area li{ margin:8px 0; cursor:pointer; padding:8px 10px; border:1px solid transparent; border-radius:var(--radius-sm); list-style:upper-alpha; }
+.practice-area li:hover{ background:var(--surface-2); }
+.practice-area li.correct{ background:color-mix(in srgb,var(--ok) 18%,transparent); border-color:var(--ok); }
+.practice-area li.wrong{ background:color-mix(in srgb,var(--danger) 15%,transparent); border-color:var(--danger); }
+.practice-feedback{ font-size:13px; margin-top:10px; min-height:1.2em; color:var(--text-muted); }
+
+/* ============================ RESPONSIVE ============================ */
+@media (max-width:880px){
+  .app-grid{ grid-template-columns:1fr; }
+  .reader-area{ order:1; }
+  .settings-panel{ order:2; position:static; max-height:none; }
+  .reader-stage{ min-height:38dvh; }
+  .reader-controls{ flex-wrap:wrap; }
+  .app-header h1{ font-size:18px; }
 }
 </style>
-LightSpreeder.
-<p>WPM: <input id=wpm type=number value=300 min=60></p>
-<p>Pause between words: <input type=checkbox id=space></p>
-<p>Dark: <input type=checkbox id=dark></p>
-<p>Length factor: <input id=lenfacp type=number value=0.1 min=0 max=1 step=0.05></p>
-<p>Pos: <input id=inpos type=number value=0></p>
-<p>Input:</p><textarea id=inp cols=50 rows=10>Chapter Thirty One
+</head>
+<body data-theme="light">
+<div class="app">
+  <header class="app-header">
+    <h1>Shane Spreed</h1>
+    <div class="header-actions">
+      <div class="theme-switch" id="headerTheme" role="group" aria-label="Theme">
+        <button type="button" data-theme-val="light" aria-pressed="true">Light</button>
+        <button type="button" data-theme-val="dark" aria-pressed="false">Dark</button>
+        <button type="button" data-theme-val="sepia" aria-pressed="false">Sepia</button>
+      </div>
+      <button type="button" class="btn btn-sm" id="fullscreenBtn" title="Fullscreen focus mode">Fullscreen</button>
+    </div>
+  </header>
+
+  <main class="app-grid">
+    <!-- ===================== SETTINGS PANEL ===================== -->
+    <aside class="settings-panel" aria-label="Settings">
+
+      <section class="ctl-group">
+        <h3>Reading</h3>
+        <div class="ctl-row stack">
+          <label for="chunkSizeRange">Words per chunk</label>
+          <div class="dual">
+            <input class="field" type="number" id="chunkSizeNum" min="1" max="12" step="1" value="1">
+            <input type="range" id="chunkSizeRange" min="1" max="12" step="1" value="1">
+          </div>
+          <div class="helper">N words shown at once. 1 = classic RSVP. In Sentence / phrase mode, N is the max phrase length (min 3).</div>
+        </div>
+        <div class="ctl-row stack">
+          <label for="chunkMode">Chunk mode</label>
+          <select class="field" id="chunkMode">
+            <option value="fixed">Fixed (always N words)</option>
+            <option value="punct">Punctuation-aware</option>
+            <option value="sentence">Sentence / phrase</option>
+          </select>
+          <div class="helper">How words are grouped into chunks.</div>
+        </div>
+      </section>
+
+      <section class="ctl-group">
+        <h3>Speed</h3>
+        <div class="ctl-row stack">
+          <label for="wpmRange">Words per minute (WPM)</label>
+          <div class="dual">
+            <input class="field" type="number" id="wpmNum" min="60" max="1200" step="10" value="300">
+            <input type="range" id="wpmRange" min="60" max="1200" step="10" value="300">
+          </div>
+        </div>
+        <div class="ctl-row stack">
+          <label for="rateMode">Rate mode</label>
+          <select class="field" id="rateMode">
+            <option value="word">Preserve word-rate</option>
+            <option value="chunk">Preserve chunk-rate</option>
+          </select>
+          <div class="helper" id="rateHelp">Larger chunks stay on screen proportionally longer.</div>
+          <div style="margin-top:6px;"><span class="rate-badge" id="rateBadge">~300 WPM (per-word)</span></div>
+        </div>
+      </section>
+
+      <section class="ctl-group">
+        <h3>Pauses</h3>
+        <div class="ctl-row">
+          <label for="commaMult">Comma / ; : &mdash;</label>
+          <input class="field" type="number" id="commaMult" min="1" max="6" step="0.1" value="1.5">
+        </div>
+        <div class="ctl-row">
+          <label for="sentenceMult">Sentence-end . ? !</label>
+          <input class="field" type="number" id="sentenceMult" min="1" max="6" step="0.1" value="2.0">
+        </div>
+        <div class="ctl-row">
+          <label for="paragraphMult">Paragraph (blank line)</label>
+          <input class="field" type="number" id="paragraphMult" min="1" max="8" step="0.1" value="2.5">
+        </div>
+        <div class="ctl-row">
+          <label for="longWordSlow">Slow down long words</label>
+          <input type="checkbox" id="longWordSlow">
+        </div>
+        <div class="ctl-row stack" id="lenFactorRow">
+          <label for="lenFactor">Length factor</label>
+          <input type="range" id="lenFactor" min="0" max="1" step="0.05" value="0.1">
+          <div class="helper">How much longer words slow down (when enabled).</div>
+        </div>
+        <div class="ctl-row" id="longWordThreshRow">
+          <label for="longWordThresh">Long-word length</label>
+          <input class="field" type="number" id="longWordThresh" min="3" max="20" step="1" value="8">
+        </div>
+        <div class="ctl-row">
+          <label for="pauseAfterChunk">Pause after each chunk</label>
+          <input type="checkbox" id="pauseAfterChunk">
+        </div>
+        <div class="ctl-row">
+          <label for="countdown">Countdown before start</label>
+          <select class="field" id="countdown">
+            <option value="0">Off</option>
+            <option value="3">3 seconds</option>
+            <option value="5">5 seconds</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="ctl-group">
+        <h3>Display</h3>
+        <div class="ctl-row stack">
+          <label for="fontSize">Font size</label>
+          <input type="range" id="fontSize" min="18" max="120" step="2" value="60">
+        </div>
+        <div class="ctl-row stack">
+          <label for="fontFamily">Font family</label>
+          <select class="field" id="fontFamily">
+            <option value="system">System Sans</option>
+            <option value="serif">Serif</option>
+            <option value="mono">Monospace</option>
+            <option value="dyslexia">Dyslexia-friendly</option>
+          </select>
+        </div>
+        <div class="ctl-row stack">
+          <label for="align">Alignment</label>
+          <select class="field" id="align">
+            <option value="left">Left</option>
+            <option value="center">Center</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+        <div class="ctl-row stack">
+          <label for="width">Display width</label>
+          <input type="range" id="width" min="240" max="1100" step="20" value="700">
+        </div>
+        <div class="ctl-row">
+          <label for="centerFocus">Center-focus mode</label>
+          <input type="checkbox" id="centerFocus">
+        </div>
+        <div class="ctl-row">
+          <label for="pivot">Pivot highlight (ORP)</label>
+          <input type="checkbox" id="pivot">
+        </div>
+      </section>
+
+      <section class="ctl-group">
+        <h3>Settings</h3>
+        <div class="ctl-row stack">
+          <button type="button" class="btn btn-sm" id="resetSettings">Reset to defaults</button>
+          <div class="helper">Restores all settings (not the text).</div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- ===================== READER AREA ===================== -->
+    <section class="reader-area" id="readerArea">
+      <div class="reader-stage" id="readerStage">
+        <div class="chunk hint" id="rsvpDisplay" aria-hidden="true">Press Start to begin reading.</div>
+      </div>
+      <div class="sr-only" id="srStatus" aria-live="polite" role="status"></div>
+
+      <div class="progress-wrap">
+        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="read-indicators">
+          <span>Chunk <b id="indChunk">0 / 0</b></span>
+          <span>Words <b id="indWords">0 / 0</b></span>
+          <span><b id="indPercent">0%</b></span>
+          <span><b id="indEta">0:00</b> left</span>
+          <span class="rate-badge" id="indRate">~300 WPM</span>
+        </div>
+      </div>
+
+      <div class="reader-controls">
+        <button type="button" class="btn btn-primary" id="btnStart">Start</button>
+        <button type="button" class="btn" id="btnPause">Pause</button>
+        <button type="button" class="btn btn-danger" id="btnStop">Stop</button>
+        <button type="button" class="btn" id="btnRestart">Restart</button>
+        <button type="button" class="btn btn-icon" id="btnBack" title="Previous chunk (Left)" aria-label="Previous chunk">&#9664;</button>
+        <button type="button" class="btn btn-icon" id="btnForward" title="Next chunk (Right)" aria-label="Next chunk">&#9654;</button>
+        <button type="button" class="btn btn-icon" id="btnReset" title="Reset to beginning" aria-label="Reset to beginning">&#8635;</button>
+      </div>
+
+      <details class="io-panel" id="ioPanel" open>
+        <summary>Text Input</summary>
+        <textarea class="textarea" id="sourceText" spellcheck="false" aria-label="Text to read"></textarea>
+        <div class="text-tools">
+          <span class="text-stats" id="textStats">0 words &middot; 0 chars &middot; ~0:00</span>
+          <button type="button" class="btn btn-sm" id="btnClear">Clear</button>
+          <button type="button" class="btn btn-sm" id="btnDemo">Load demo</button>
+          <button type="button" class="btn btn-sm" id="btnClean">Clean text</button>
+          <button type="button" class="btn btn-sm" id="btnCopySettings">Copy settings</button>
+        </div>
+      </details>
+
+      <section class="practice-area" id="practiceArea">
+        <h2>Practice question</h2>
+        <p class="q">Which of the following most accurately describes the main purpose of this passage?</p>
+        <ol type="A" id="practiceList">
+          <li data-correct="false">To explain how Darwin&rsquo;s theory of evolution was initially widely accepted in America, but certain groups began to believe the theory was incorrect.</li>
+          <li data-correct="false">To discuss how groups of Christians have fought against teaching the theory of evolution in public schools as they believe it condradicts the Bible</li>
+          <li data-correct="true">To provide details about the fight between Christians and proponents of teaching evolution in public schools and to explain the fight continues today.</li>
+          <li data-correct="false">To share insight on how the author helped win battles for the fundamentalist movement in the court room.</li>
+        </ol>
+        <div class="practice-feedback" id="practiceFeedback" aria-live="polite"></div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   SHANE SPREED — single app state object (no loose globals, no prototype edits)
+   ===================================================================== */
+
+const STORAGE_KEY = "shaneSpreed.settings.v1";
+const VERSION_KEY = "shaneSpreed.version";
+const VERSION = "1";
+const MIN_FRAME = 40; // ms safety floor
+
+// Default demo text (preserved verbatim from original; \n\n paragraph breaks intact)
+const DEMO_TEXT =
+`Chapter Thirty One
 
 Since Charles Darwin first introduced the concept of evolution in his 1859 book, The Origin of Species, Christian fundamentalists have rejected this scientific theory, contending that it conflicts with a literal reading of the Bible. This Biblical-based tenet regarding the earth's origin is commonly known as "creationism," and its followers, "creationists," have developed various strategies that endeavor to remove the teaching of evolution from public schools and incorporate creationism into science curricula.
 
@@ -39,100 +485,1061 @@ In 1925, John Scopes was arrested for teaching evolution in a public high school
 
 Although Scopes appeared to be a victory for the fundamentalists, it seems to have been the last clear ruling in favor of the religious movement. Enactment of anti-evolution legislation ceased in 1928; however, creationists shifted their concentration to local communities and successfully exerted pressure on school boards, publishers, and teachers alike to omit evolution from the curriculum for over thirty years. As fundamentalists began to place less emphasis on the battle against evolution and became preoccupied with combating new evils that arose after World War II, the federal government began clamoring for increased emphasis on evolutionary theory in schools. Advancements in technology, new scientific discoveries in the 1960s, such as the launching of Sputnik, and greater government interest in improving the United States's strength and achievement in scientific fields created a new demand for the development of biology texts that incorporated the theory of evolution. This new emphasis on science produced a resurgence of fundamentalist concern that the teaching of evolution would create a loss of traditional societal values.
 
-Now, over seventy-five years after the infamous “Scopes Monkey Trial,” the controversial confrontation over science, religion, law, and education can still be heard in legislative halls, courtrooms, schools, and homes across the nation. Whether the incorporation of certain religiously motivated theories of the earth's origin into public schools violates the fundamental separation between church and state is a question that continues to plague this country today.
-	
-</textarea>
-<button onclick=read()>read</button><button onclick="clearTimeout(interval)">stop</button><br>
-<div id=outp><span id=outpstack></span> <span id=outpword>word</span></div>
-<br><br>
-<p>Which of the following most accurately describes the main purpose of this passage?</p>
-<ol type="A">
-	<li>To explain how Darwin’s theory of evolution was initially widely accepted in America, but certain groups began to believe the theory was incorrect.</li>
-	<li>To discuss how groups of Christians have fought against teaching the theory of evolution in public schools as they believe it condradicts the Bible</li>
-  <li>To provide details about the fight between Christians and proponents of teaching evolution in public schools and to explain the fight continues today.</li>
-	<li>To share insight on how the author helped win battles for the fundamentalist movement in the court room.
-</li>
-</ol>
+Now, over seventy-five years after the infamous “Scopes Monkey Trial,” the controversial confrontation over science, religion, law, and education can still be heard in legislative halls, courtrooms, schools, and homes across the nation. Whether the incorporation of certain religiously motivated theories of the earth's origin into public schools violates the fundamental separation between church and state is a question that continues to plague this country today.`;
 
-<script>
-var text;
-var interval;
-var pos;
-var thingStack;
-var lenfac=0.1;
-function read() {
-	text=inp.value.replace('\n','   ').split(/[\s]/);
-	pos = parseInt(inpos.value);
-	lenfac = parseFloat(lenfacp.value);
-	if(lenfac<0)lenfac=0;if(lenfac>1)lenfac=1;
-	lenfacp.value=lenfac;
-	thingStack=[];
-	//clearInterval(interval);
-	//interval = setInterval(nextWord,60000/wpm.value);
-	clearTimeout(interval);
-	interval=setTimeout(nextWord,60000/wpm.value);
-}
-function nextWord() {
-	if(pos==text.length) {
-		clearInterval(interval);	
-	} else {
-		var word=text[pos]||"";
-		pos+=space.checked?0.5:1;
-		inpos.value=pos;
-		interval=setTimeout(nextWord,60000/wpm.value * (1-lenfac+((word.length||10)*lenfac/5)));
-		if(word.length==0) return;
-		while(word.search(inRegex)==0) {
-			thingStack.push(word[0]);
-			var word = word.substring(1)
-		}	
-		outpstack.innerText=thingStack.join("");
-		outpword.innerText=word;
+const DEFAULTS = {
+  wpm: 300,
+  chunkSize: 1,
+  chunkMode: "fixed",      // fixed | punct | sentence
+  rateMode: "word",        // word | chunk
+  theme: "light",          // light | dark | sepia
+  fontSize: 60,            // px
+  fontFamily: "system",    // system | serif | mono | dyslexia
+  align: "center",         // left | center | right
+  width: 700,              // px
+  centerFocus: false,
+  pivot: false,
+  commaMult: 1.5,
+  sentenceMult: 2.0,
+  paragraphMult: 2.5,
+  longWordSlow: false,
+  lenFactor: 0.1,          // 0..1
+  longWordThresh: 8,
+  pauseAfterChunk: false,
+  countdown: 0             // 0 | 3 | 5
+};
 
-		var word=word.replace(/[.,]/,'');
-		var index=word.search(ouRegex);
-		while(word.length>0&&(index===0||index===word.length-1)) {
-			var ouchar=word[index];
-			var inchar=transform(ouchar);
-			if(ouchar==inchar&&index>0&&index<word.length-1) {
-				//ignore unsided chars in the middle of the word
-				continue;
-			}
-			word=word.substring(0,index)+word.substring(index+1);
-			if(thingStack.peek()==inchar) {
-				thingStack.pop();
-			} else {
-				thingStack.push(inchar);
-			}
-			index=word.search(ouRegex);
-		}
-		var marg=-outp.offsetWidth*0.3+"px";
-		//outpword.style.marginLeft=marg;//align 30% to the left
-		outpstack.style.marginLeft=marg;
+// ── Single app state object ──
+const app = {
+  settings: Object.assign({}, DEFAULTS),
+  runtime: {
+    rawText: "",
+    tokens: [],            // [{w, punc:'comma'|'sentence'|null, paraBreakAfter, len}]
+    chunks: [],            // [{words, text, startTok, endTok, flags}]
+    wordsBefore: [],       // cumulative word count before chunk i
+    totalWords: 0,
+    index: 0,              // current chunk index; === chunks.length => finished
+    timerId: null,
+    countdownId: null,
+    chunkStartedAt: 0,     // performance.now() when the current chunk was scheduled (for ETA)
+    isPlaying: false,
+    isPaused: false,
+    finished: false
+  },
+  els: {}
+};
 
-		
-	}
+/* ============================ small helpers ============================ */
+function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v); }
+function $(id){ return document.getElementById(id); }
+function stripPunct(w){ return w.replace(/[^\p{L}\p{N}]/gu, ""); }
 
+// strip trailing closing brackets/quotes so `word."` still counts as sentence-end
+function classifyPunct(w){
+  const tail = w.replace(/[)\]}"'”’]+$/u, "");
+  const last = tail.slice(-1);
+  if(/[.!?…]/.test(last)) return "sentence";
+  if(/[,;:—–]/.test(last)) return "comma";
+  return null;
 }
 
-var inchars="([{\"“";
-var ouchars=")]}\"”";
-
-
-String.prototype.escapeRegex = function() {
-	return this.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, "\\$&");
+/* ============================ 1. TOKENIZATION ============================ */
+// parseText(raw): ordered word tokens, robust to all whitespace, paragraph
+// boundaries preserved. Fixes original single-replace('\n') bug via GLOBAL splits.
+function parseText(raw){
+  if(!raw) return [];
+  let t = raw.replace(/\r\n?/g, "\n");
+  // Split on blank lines (one or more) => one paragraph boundary
+  const paras = t.split(/\n[ \t]*\n+/);
+  const tokens = [];
+  for(let p = 0; p < paras.length; p++){
+    // soft single newlines within a paragraph -> treated as space; collapse runs
+    const words = paras[p].split(/\s+/).filter(w => w.length > 0);
+    for(let i = 0; i < words.length; i++){
+      const w = words[i];
+      const isLastOfPara = (i === words.length - 1);
+      tokens.push({
+        w,
+        punc: classifyPunct(w),
+        paraBreakAfter: isLastOfPara && p < paras.length - 1,
+        len: Math.max(1, stripPunct(w).length)
+      });
+    }
+  }
+  return tokens;
 }
 
-var inRegex=new RegExp("["+inchars.escapeRegex()+"]");
-var ouRegex=new RegExp("["+ouchars.escapeRegex()+"]");
-function transform(c) {
-	return inchars[ouchars.indexOf(c)];
+/* ============================ 2. CHUNKING ============================ */
+function makeChunk(words, startTok){
+  return { words, text:"", startTok, endTok:startTok + words.length - 1, flags:null };
 }
-outpstack.onclick=function() { thingStack.pop();}
-dark.onchange=function() { 
-	if(this.checked) 
-		document.body.classList.add("dark");
-	else document.body.classList.remove("dark");
+function aggregateFlags(words){
+  const last = words[words.length - 1];
+  let maxLen = 1;
+  for(const t of words) if(t.len > maxLen) maxLen = t.len;
+  return {
+    comma:    last.punc === "comma",
+    sentence: last.punc === "sentence",
+    para:     last.paraBreakAfter,
+    maxLen:   maxLen
+  };
 }
 
-Array.prototype.peek=function() {if (this.length>0) return this[this.length-1];}
+function chunkFixed(toks, N){
+  const out = [];
+  for(let i = 0; i < toks.length; i += N){
+    out.push(makeChunk(toks.slice(i, Math.min(i + N, toks.length)), i));
+  }
+  return out; // last chunk may be < N; never empty (loop step guarantees)
+}
+
+function chunkPunct(toks, N){
+  const out = []; let cur = []; let start = 0;
+  const MIN_EARLY = Math.max(1, Math.ceil(N / 2));
+  for(let i = 0; i < toks.length; i++){
+    cur.push(toks[i]);
+    const atCap   = cur.length >= N;
+    const para    = toks[i].paraBreakAfter;
+    const sentEnd = toks[i].punc === "sentence";
+    const comma   = toks[i].punc === "comma";
+    const earlyOK = cur.length >= MIN_EARLY;
+    // Comma breaks only when the chunk is nearly full AND the cap is big enough that an
+    // early break still leaves a useful multi-word chunk; for N<=2 the cap is already tiny.
+    if(para || atCap || (sentEnd && earlyOK) ||
+       (comma && N >= 3 && cur.length >= N - 1)){
+      out.push(makeChunk(cur, start));
+      start = i + 1; cur = [];
+    }
+  }
+  if(cur.length) out.push(makeChunk(cur, start));
+  return out;
+}
+
+function pushSplit(out, words, start, CAP){
+  if(words.length <= CAP){ out.push(makeChunk(words, start)); return; }
+  for(let i = 0; i < words.length; i += CAP)
+    out.push(makeChunk(words.slice(i, i + CAP), start + i));
+}
+function chunkSentence(toks, N){
+  // Phrase mode groups whole (short) sentences; N caps how long a phrase may get
+  // before it is split. Honour N down to a small floor so the slider is not inert,
+  // but keep a minimum so "phrase" mode never degrades to one-word RSVP.
+  const CAP = Math.max(N, 3);
+  const out = []; let cur = []; let start = 0;
+  for(let i = 0; i < toks.length; i++){
+    cur.push(toks[i]);
+    if(toks[i].punc === "sentence" || toks[i].paraBreakAfter){
+      pushSplit(out, cur, start, CAP); start = i + 1; cur = [];
+    }
+  }
+  if(cur.length) pushSplit(out, cur, start, CAP);
+  return out;
+}
+
+// buildChunks(): reads tokens + chunkMode + chunkSize, fills app.runtime.chunks
+function buildChunks(){
+  const toks = app.runtime.tokens;
+  const N = clamp(app.settings.chunkSize, 1, 12);
+  let chunks;
+  switch(app.settings.chunkMode){
+    case "punct":    chunks = chunkPunct(toks, N); break;
+    case "sentence": chunks = chunkSentence(toks, N); break;
+    case "fixed":
+    default:         chunks = chunkFixed(toks, N);
+  }
+  // finalize text + flags; belt-and-suspenders filter against empty chunks
+  chunks = chunks.filter(c => c.words.length > 0);
+  for(const c of chunks){
+    c.text  = c.words.map(t => t.w).join(" ");
+    c.flags = aggregateFlags(c.words);
+  }
+  app.runtime.chunks = chunks;
+
+  // precompute cumulative word counts for O(1) progress updates
+  const wb = []; let acc = 0;
+  for(const c of chunks){ wb.push(acc); acc += c.words.length; }
+  app.runtime.wordsBefore = wb;
+  app.runtime.totalWords  = acc;
+
+  clampIndexAfterReChunk();
+}
+
+function clampIndexAfterReChunk(){
+  const r = app.runtime;
+  if(r.index < 0) r.index = 0;
+  if(r.index > r.chunks.length) r.index = r.chunks.length;
+  if(r.finished) r.index = r.chunks.length;
+}
+
+/* ============================ 3. PER-CHUNK DELAY ============================ */
+// Recomputed live each tick so mid-read setting changes apply immediately.
+function chunkDelay(chunk){
+  const s = app.settings;
+  const msPerWord = 60000 / s.wpm;
+  const nWords = chunk.words.length;
+
+  // base depends on rate mode
+  let base = (s.rateMode === "word") ? msPerWord * nWords : msPerWord;
+
+  // long-word slowdown (>=1 only)
+  let lenFactor = 1;
+  if(s.longWordSlow){
+    const over = Math.max(0, chunk.flags.maxLen - s.longWordThresh);
+    lenFactor = 1 + over * s.lenFactor / 5;
+  }
+
+  // punctuation pause — largest applicable (pauses don't stack)
+  let puncMult = 1;
+  if(chunk.flags.para)          puncMult = s.paragraphMult;
+  else if(chunk.flags.sentence) puncMult = s.sentenceMult;
+  else if(chunk.flags.comma)    puncMult = s.commaMult;
+
+  let delay = base * lenFactor * puncMult;
+  if(s.pauseAfterChunk) delay += 0.5 * msPerWord; // additive flat dwell
+  return Math.max(delay, MIN_FRAME);
+}
+
+/* ============================ 4. EFFECTIVE WPM ============================ */
+function effectiveWPM(){
+  const s = app.settings;
+  const r = app.runtime;
+  const total = r.chunks.length;
+  if(total === 0) return Math.round(s.wpm);
+  // True throughput = words / actual schedule time. Stays consistent with the ETA,
+  // which also sums chunkDelay, and accounts for punctuation / long-word / pause-after inflation.
+  let totalMs = 0;
+  for(const c of r.chunks) totalMs += chunkDelay(c);
+  if(totalMs <= 0) return Math.round(s.wpm);
+  return Math.round(r.totalWords / (totalMs / 60000));
+}
+function avgWordsPerChunk(){
+  const total = app.runtime.chunks.length;
+  return total ? (app.runtime.totalWords / total) : 1;
+}
+
+/* ============================ 5. SCHEDULER (single timer) ============================ */
+function clearTimer(){
+  if(app.runtime.timerId){ clearTimeout(app.runtime.timerId); app.runtime.timerId = null; }
+}
+function clearCountdown(){
+  if(app.runtime.countdownId){ clearTimeout(app.runtime.countdownId); app.runtime.countdownId = null; }
+}
+
+// Live timing changes (WPM, pause multipliers): reschedule the chunk currently on
+// screen so the new delay applies immediately instead of waiting one chunk.
+function rescheduleIfRunning(){
+  const r = app.runtime;
+  if(r.isPlaying && !r.isPaused && !r.countdownId && r.timerId){ tick(); }
+}
+
+function startReading(){
+  const r = app.runtime;
+  // (re)parse current textarea so edits since last run are honored
+  ensureChunksFromText();
+  if(!r.chunks.length){ showHint("Nothing to read — add some text below."); return; }
+
+  // restart from start if we were finished or at sentinel
+  if(r.finished || r.index >= r.chunks.length) r.index = 0;
+  r.finished = false;
+
+  clearTimer(); clearCountdown();
+  runWithCountdown(() => {
+    r.isPlaying = true; r.isPaused = false;
+    announce("Reading started");
+    tick();
+  });
+  updateButtons();
+}
+
+function runWithCountdown(done){
+  let n = app.settings.countdown;
+  const r = app.runtime;
+  if(!n){ done(); return; }
+  r.isPlaying = true; r.isPaused = false; // count as "active"
+  announce("Starting in " + n);
+  showCountdown(n);
+  const step = () => {
+    n--;
+    if(n <= 0){ clearCountdown(); done(); }
+    else { showCountdown(n); r.countdownId = setTimeout(step, 1000); }
+  };
+  r.countdownId = setTimeout(step, 1000);
+  updateButtons();
+}
+
+// tick(): render current chunk, then schedule the advance
+function tick(){
+  const r = app.runtime;
+  clearTimer();
+  if(r.index >= r.chunks.length){ finishReading(); return; }
+  const chunk = r.chunks[r.index];
+  renderChunk(chunk);
+  const delay = chunkDelay(chunk);
+  r.chunkStartedAt = performance.now(); // mark schedule start for an accurate ETA
+  updateProgress();
+  r.timerId = setTimeout(() => {
+    r.index++;
+    if(r.index >= r.chunks.length) finishReading();
+    else tick();
+  }, delay);
+}
+
+function finishReading(){
+  const r = app.runtime;
+  clearTimer(); clearCountdown();
+  r.isPlaying = false; r.isPaused = false; r.finished = true;
+  r.index = r.chunks.length; // sentinel
+  // show last chunk dimmed
+  const last = r.chunks[r.chunks.length - 1];
+  if(last) renderChunk(last, { done:true });
+  else showHint("Done.");
+  announce("Reading finished");
+  updateProgress();
+  updateButtons();
+}
+
+function pauseReading(){
+  const r = app.runtime;
+  if(!r.isPlaying || r.isPaused) return;
+  clearTimer(); clearCountdown();
+  r.isPaused = true; r.isPlaying = false;
+  announce("Paused");
+  updateButtons();
+}
+
+function resumeReading(){
+  const r = app.runtime;
+  if(!r.isPaused) return;
+  r.isPaused = false; r.isPlaying = true;
+  announce("Resumed");
+  tick(); // re-renders + reschedules from live settings
+  updateButtons();
+}
+
+function togglePlayPause(){
+  const r = app.runtime;
+  if(r.isPlaying) pauseReading();
+  else if(r.isPaused) resumeReading();
+  else startReading();
+}
+
+function stopReading(){
+  const r = app.runtime;
+  clearTimer(); clearCountdown();
+  r.isPlaying = false; r.isPaused = false; r.finished = false;
+  announce("Stopped");
+  // Stop = halt but keep place
+  if(r.chunks.length){
+    const i = clamp(r.index, 0, r.chunks.length - 1);
+    r.index = i;
+    renderChunk(r.chunks[i]);
+  } else {
+    showHint("Press Start to begin reading.");
+  }
+  updateProgress();
+  updateButtons();
+}
+
+function nextChunk(){
+  const r = app.runtime;
+  if(!r.chunks.length) return;
+  const counting = !!r.countdownId;
+  clearTimer();
+  if(r.index < r.chunks.length - 1) r.index++;
+  r.finished = false;
+  // Mid-countdown: move the position but don't start reading early; let the countdown finish.
+  if(r.isPlaying && !r.isPaused && !counting){ clearCountdown(); tick(); }
+  else if(counting){ updateProgress(); } // keep the countdown digit on screen
+  else { renderChunk(r.chunks[r.index]); updateProgress(); }
+  updateButtons();
+}
+
+function previousChunk(){
+  const r = app.runtime;
+  if(!r.chunks.length) return;
+  const counting = !!r.countdownId;
+  clearTimer();
+  if(r.index > 0) r.index--;
+  if(r.index >= r.chunks.length) r.index = r.chunks.length - 1;
+  r.finished = false;
+  if(r.isPlaying && !r.isPaused && !counting){ clearCountdown(); tick(); }
+  else if(counting){ updateProgress(); } // keep the countdown digit on screen
+  else { renderChunk(r.chunks[r.index]); updateProgress(); }
+  updateButtons();
+}
+
+function restartReading(){
+  const r = app.runtime;
+  ensureChunksFromText();
+  if(!r.chunks.length){ showHint("Nothing to read — add some text below."); return; }
+  clearTimer(); clearCountdown();
+  r.index = 0; r.finished = false;
+  // Restart begins fresh (with countdown again for consistency)
+  r.isPlaying = false; r.isPaused = false;
+  runWithCountdown(() => {
+    r.isPlaying = true; r.isPaused = false;
+    tick();
+  });
+  updateButtons();
+}
+
+function resetToBeginning(){
+  const r = app.runtime;
+  clearTimer(); clearCountdown();
+  r.index = 0; r.finished = false; r.isPlaying = false; r.isPaused = false;
+  if(r.chunks.length){ renderChunk(r.chunks[0]); }
+  else showHint("Press Start to begin reading.");
+  updateProgress();
+  updateButtons();
+}
+
+/* ============================ 6. RE-CHUNK / TEXT CHANGES ============================ */
+function currentTokenIndex(){
+  const r = app.runtime;
+  if(!r.chunks.length) return 0;
+  const i = clamp(r.index, 0, r.chunks.length - 1);
+  return r.chunks[i].startTok;
+}
+function chunkIndexForToken(tok){
+  const r = app.runtime;
+  for(let i = 0; i < r.chunks.length; i++)
+    if(tok <= r.chunks[i].endTok) return i;
+  return Math.max(0, r.chunks.length - 1);
+}
+
+// Re-chunk after chunkSize/chunkMode change WITHOUT losing the place (anchor on token).
+function rebuildChunksPreservingPosition(){
+  const r = app.runtime;
+  if(!r.tokens.length){ buildChunks(); resetToBeginning(); return; }
+  const counting = !!r.countdownId;
+  const wasRunning = r.isPlaying && !r.isPaused && !counting;
+  const anchorTok = currentTokenIndex();
+  clearTimer();
+  if(!counting) clearCountdown(); // preserve an in-flight countdown across re-chunk
+  buildChunks();
+  r.index = chunkIndexForToken(anchorTok);
+  clampIndexAfterReChunk();
+  if(wasRunning){ r.isPlaying = true; r.isPaused = false; tick(); }
+  else if(counting){ updateProgress(); } // keep the countdown digit on screen; tick() runs when it ends
+  else { renderChunk(r.chunks[clamp(r.index,0,r.chunks.length-1)] || null); updateProgress(); }
+  updateButtons();
+}
+
+// Parse textarea into tokens+chunks (used on Start/Restart and when needed)
+function ensureChunksFromText(){
+  const r = app.runtime;
+  r.rawText = app.els.sourceText.value;
+  r.tokens = parseText(r.rawText);
+  buildChunks();
+}
+
+/* ============================ 7. PROGRESS / INDICATORS ============================ */
+function formatTime(ms){
+  let s = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(s / 60);
+  s = s % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+function updateProgress(){
+  const r = app.runtime, e = app.els;
+  const total = r.chunks.length;
+
+  if(total === 0){
+    e.indChunk.textContent = "0 / 0";
+    e.indWords.textContent = "0 / " + r.totalWords;
+    e.indPercent.textContent = "0%";
+    e.indEta.textContent = "0:00";
+    e.progressFill.style.width = "0%";
+    e.progressBar.setAttribute("aria-valuenow", "0");
+    updateRateIndicator();
+    return;
+  }
+
+  const idx = clamp(r.index, 0, total);
+  const finished = r.finished;
+  const safeIdx = finished ? total - 1 : Math.min(idx, total - 1);
+
+  const chunkNo = finished ? total : (safeIdx + 1);
+  const wordsDoneStart = finished ? r.totalWords : (r.wordsBefore[safeIdx] || 0);
+  const chunkWords = r.chunks[safeIdx] ? r.chunks[safeIdx].words.length : 0;
+  const wordHi = finished ? r.totalWords : Math.min(r.totalWords, wordsDoneStart + chunkWords);
+
+  const percent = finished ? 100 : Math.round(100 * (idx / total));
+
+  // ETA: sum of remaining chunk delays from current position.
+  // For the chunk currently on screen, subtract the time it has already been displayed
+  // (only while actively ticking) so the estimate doesn't double-count its dwell.
+  let remMs = 0;
+  if(!finished){
+    for(let i = safeIdx; i < total; i++) remMs += chunkDelay(r.chunks[i]);
+    const ticking = r.isPlaying && !r.isPaused && r.timerId && !r.countdownId;
+    if(ticking){
+      const elapsed = performance.now() - r.chunkStartedAt;
+      if(elapsed > 0) remMs -= Math.min(elapsed, chunkDelay(r.chunks[safeIdx]));
+    }
+    if(remMs < 0) remMs = 0;
+  }
+
+  e.indChunk.textContent = chunkNo + " / " + total;
+  e.indWords.textContent = (finished ? r.totalWords : (wordsDoneStart + 1)) +
+                           "–" + wordHi + " / " + r.totalWords;
+  e.indPercent.textContent = percent + "%";
+  e.indEta.textContent = formatTime(remMs);
+  e.progressFill.style.width = percent + "%";
+  e.progressBar.setAttribute("aria-valuenow", String(percent));
+
+  updateRateIndicator();
+}
+
+function updateRateIndicator(){
+  const s = app.settings, e = app.els;
+  const eff = effectiveWPM();
+  if(s.rateMode === "word"){
+    e.indRate.textContent = "≈ " + eff + " WPM (per-word)";
+    e.rateBadge.textContent = "≈ " + eff + " WPM effective (" + s.wpm + " base, per-word)";
+    e.rateHelp.textContent = "Larger chunks stay on screen proportionally longer.";
+  } else {
+    const avg = avgWordsPerChunk().toFixed(1);
+    e.indRate.textContent = "≈ " + eff + " WPM (per-chunk)";
+    e.rateBadge.textContent = "≈ " + eff + " WPM effective (" + s.wpm + "/chunk × " + avg + " words)";
+    e.rateHelp.textContent = "Each chunk shows for the same interval regardless of word count.";
+  }
+}
+
+/* ============================ 8. RENDERING + PIVOT ============================ */
+// pivot letter index (standard ORP): 1->0, 2-5->1, 6-9->2, 10-13->3, >=14->4
+function pivotIndex(len){
+  if(len <= 1) return 0;
+  if(len <= 5) return 1;
+  if(len <= 9) return 2;
+  if(len <= 13) return 3;
+  return 4;
+}
+function escHtml(s){
+  return s.replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
+}
+
+// Build chunk HTML: clean multi-word text; only the pivot LETTER of the FIRST word
+// is wrapped in <span class="pivot">. Other words untouched.  (thingStack removed.)
+function buildChunkHTML(words){
+  if(!app.settings.pivot) return words.map(t => escHtml(t.w)).join(" ");
+  const w = words[0].w;
+  const i = pivotIndex(w.length);
+  const focus = escHtml(w.slice(0, i)) +
+    '<span class="pivot">' + escHtml(w[i] || "") + "</span>" +
+    escHtml(w.slice(i + 1));
+  const rest = words.slice(1).map(t => escHtml(t.w));
+  return [focus, ...rest].join(" ");
+}
+
+// renderChunk == updateDisplay for a given chunk
+function renderChunk(chunk, opts){
+  const el = app.els.rsvpDisplay;
+  el.className = "chunk" + (opts && opts.done ? " done" : "");
+  if(!chunk){ showHint("Press Start to begin reading."); return; }
+  el.innerHTML = buildChunkHTML(chunk.words);
+}
+// alias required by spec
+function updateDisplay(){
+  const r = app.runtime;
+  if(r.chunks.length && r.index < r.chunks.length) renderChunk(r.chunks[r.index]);
+}
+
+// Announce meaningful state transitions to screen readers via the polite live region.
+// The per-word #rsvpDisplay is aria-hidden, so this is the only thing AT hears.
+function announce(text){
+  const el = app.els.srStatus;
+  if(el) el.textContent = text;
+}
+
+function showHint(text){
+  const el = app.els.rsvpDisplay;
+  el.className = "chunk hint";
+  el.textContent = text;
+}
+function showCountdown(n){
+  const el = app.els.rsvpDisplay;
+  el.className = "chunk countdown";
+  el.textContent = String(n);
+}
+
+/* ============================ BUTTON STATE ============================ */
+function updateButtons(){
+  const r = app.runtime, e = app.els;
+  const hasText = r.chunks.length > 0;
+  const counting = !!r.countdownId;
+  e.btnPause.textContent = r.isPaused ? "Resume" : "Pause";
+  e.btnPause.disabled = !(r.isPlaying || r.isPaused || counting);
+  e.btnStop.disabled = !(r.isPlaying || r.isPaused || counting || r.finished);
+  e.btnStart.disabled = !hasText && app.els.sourceText.value.trim().length === 0;
+  e.btnRestart.disabled = !hasText && app.els.sourceText.value.trim().length === 0;
+  e.btnBack.disabled = !hasText;
+  e.btnForward.disabled = !hasText;
+  e.btnReset.disabled = !hasText;
+}
+
+/* ============================ APPLY SETTINGS -> DOM/CSS ============================ */
+function applyDisplayVars(){
+  const s = app.settings, root = document.documentElement.style;
+  root.setProperty("--reading-size", s.fontSize + "px");
+  root.setProperty("--reading-width", s.width + "px");
+  root.setProperty("--reading-align", s.align);
+  const fontMap = { system:"var(--font-sans)", serif:"var(--font-serif)", mono:"var(--font-mono)", dyslexia:"var(--font-dys)" };
+  root.setProperty("--reading-font", fontMap[s.fontFamily] || "var(--font-sans)");
+  // center-focus class on stage
+  app.els.readerStage.classList.toggle("center-focus", !!s.centerFocus);
+}
+function applyTheme(){
+  document.body.dataset.theme = app.settings.theme;
+  // header switch pressed state
+  const btns = app.els.headerTheme.querySelectorAll("button");
+  btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themeVal === app.settings.theme)));
+}
+
+// Show/hide the long-word slowdown sub-controls (Length factor + Long-word length)
+// so they only appear when "Slow down long words" is enabled.
+function updateLongWordRows(){
+  const s = app.settings, e = app.els;
+  const show = s.longWordSlow ? "" : "none";
+  if(e.lenFactorRow) e.lenFactorRow.style.display = show;
+  if(e.longWordThreshRow) e.longWordThreshRow.style.display = show;
+}
+
+function applySettingsToDOM(){
+  const s = app.settings, e = app.els;
+  // number/slider pairs
+  e.chunkSizeNum.value = s.chunkSize;  e.chunkSizeRange.value = s.chunkSize;
+  e.wpmNum.value = s.wpm;              e.wpmRange.value = s.wpm;
+  e.fontSize.value = s.fontSize;
+  e.width.value = s.width;
+  // selects
+  e.chunkMode.value = s.chunkMode;
+  e.rateMode.value = s.rateMode;
+  e.fontFamily.value = s.fontFamily;
+  e.align.value = s.align;
+  e.countdown.value = String(s.countdown);
+  // numbers
+  e.commaMult.value = s.commaMult;
+  e.sentenceMult.value = s.sentenceMult;
+  e.paragraphMult.value = s.paragraphMult;
+  e.lenFactor.value = s.lenFactor;
+  e.longWordThresh.value = s.longWordThresh;
+  // checkboxes
+  e.longWordSlow.checked = s.longWordSlow;
+  e.pauseAfterChunk.checked = s.pauseAfterChunk;
+  e.centerFocus.checked = s.centerFocus;
+  e.pivot.checked = s.pivot;
+  // Length-factor + long-word-length controls only matter when long-word slowdown is on
+  updateLongWordRows();
+
+  applyTheme();
+  applyDisplayVars();
+  updateRateIndicator();
+}
+
+/* ============================ PERSISTENCE ============================ */
+function saveSettings(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(app.settings));
+    localStorage.setItem(VERSION_KEY, VERSION);
+  }catch(err){ /* private mode / quota — silent */ }
+}
+
+function validateSettings(s){
+  s.wpm = clamp(Math.round(Number(s.wpm) || DEFAULTS.wpm), 60, 1200);
+  s.chunkSize = clamp(Math.round(Number(s.chunkSize) || DEFAULTS.chunkSize), 1, 12);
+  s.chunkMode = ["fixed","punct","sentence"].includes(s.chunkMode) ? s.chunkMode : DEFAULTS.chunkMode;
+  s.rateMode = ["word","chunk"].includes(s.rateMode) ? s.rateMode : DEFAULTS.rateMode;
+  s.theme = ["light","dark","sepia"].includes(s.theme) ? s.theme : DEFAULTS.theme;
+  s.fontSize = clamp(Math.round(Number(s.fontSize) || DEFAULTS.fontSize), 18, 120);
+  s.fontFamily = ["system","serif","mono","dyslexia"].includes(s.fontFamily) ? s.fontFamily : DEFAULTS.fontFamily;
+  s.align = ["left","center","right"].includes(s.align) ? s.align : DEFAULTS.align;
+  s.width = clamp(Math.round(Number(s.width) || DEFAULTS.width), 240, 1100);
+  s.centerFocus = !!s.centerFocus;
+  s.pivot = !!s.pivot;
+  s.commaMult = clamp(Number(s.commaMult) || DEFAULTS.commaMult, 1, 6);
+  s.sentenceMult = clamp(Number(s.sentenceMult) || DEFAULTS.sentenceMult, 1, 6);
+  s.paragraphMult = clamp(Number(s.paragraphMult) || DEFAULTS.paragraphMult, 1, 8);
+  s.longWordSlow = !!s.longWordSlow;
+  s.lenFactor = clamp(Number(s.lenFactor), 0, 1);
+  if(Number.isNaN(s.lenFactor)) s.lenFactor = DEFAULTS.lenFactor;
+  s.longWordThresh = clamp(Math.round(Number(s.longWordThresh) || DEFAULTS.longWordThresh), 3, 20);
+  s.pauseAfterChunk = !!s.pauseAfterChunk;
+  s.countdown = [0,3,5].includes(Number(s.countdown)) ? Number(s.countdown) : DEFAULTS.countdown;
+  return s;
+}
+
+function loadSettings(){
+  let parsed = null;
+  try{
+    const ver = localStorage.getItem(VERSION_KEY);
+    const blob = localStorage.getItem(STORAGE_KEY);
+    if(blob && ver === VERSION) parsed = JSON.parse(blob);
+  }catch(err){ parsed = null; }
+
+  app.settings = validateSettings(Object.assign({}, DEFAULTS, parsed || {}));
+  applySettingsToDOM();
+}
+
+/* ============================ TEXT TOOLS ============================ */
+function cleanText(raw){
+  if(!raw) return "";
+  let t = raw.replace(/\r\n?/g, "\n");      // normalize newlines
+  t = t.replace(/[ \t]+/g, " ");            // collapse spaces/tabs
+  t = t.replace(/[ \t]+\n/g, "\n");         // trim trailing spaces per line
+  t = t.replace(/\n{3,}/g, "\n\n");         // collapse 2+ blank lines -> one
+  return t.trim();                          // trim whole text
+}
+
+function countWords(str){
+  const m = str.trim();
+  if(!m) return 0;
+  return m.split(/\s+/).filter(Boolean).length;
+}
+
+function updateTextStats(){
+  const v = app.els.sourceText.value;
+  const words = countWords(v);
+  const chars = v.length;
+  // est reading time uses effective WPM (depends on chunking) — approximate via base wpm
+  const eff = (app.settings.rateMode === "chunk")
+    ? Math.round(app.settings.wpm * avgWordsPerChunk())
+    : app.settings.wpm;
+  const mins = eff > 0 ? words / eff : 0;
+  app.els.textStats.textContent =
+    words + " word" + (words === 1 ? "" : "s") + " · " +
+    chars + " char" + (chars === 1 ? "" : "s") + " · ~" + formatTime(mins * 60000);
+}
+
+function loadDemoText(){
+  app.els.sourceText.value = DEMO_TEXT;
+  onTextChanged();
+  showToast("Demo text loaded");
+}
+function clearText(){
+  app.els.sourceText.value = "";
+  stopReading();
+  onTextChanged();
+}
+function cleanPastedText(){
+  app.els.sourceText.value = cleanText(app.els.sourceText.value);
+  onTextChanged();
+  showToast("Text cleaned");
+}
+
+function onTextChanged(){
+  const r = app.runtime;
+  r.rawText = app.els.sourceText.value;
+  r.tokens = parseText(r.rawText);
+  buildChunks();
+  r.index = 0; r.finished = false; r.isPlaying = false; r.isPaused = false;
+  clearTimer(); clearCountdown();
+  if(r.chunks.length) renderChunk(r.chunks[0]);
+  else showHint("Press Start to begin reading.");
+  updateProgress();
+  updateTextStats();
+  updateButtons();
+}
+
+function copySettingsSummary(){
+  const s = app.settings;
+  const eff = effectiveWPM();
+  const rateLabel = s.rateMode === "word"
+    ? "preserve word-rate (≈ " + eff + " WPM effective, " + s.wpm + " base)"
+    : "preserve chunk-rate (≈ " + eff + " WPM effective, " + s.wpm + "/chunk × " + avgWordsPerChunk().toFixed(1) + " words)";
+  const lines = [
+    "Shane Spreed — settings",
+    "-----------------------",
+    "WPM: " + s.wpm,
+    "Effective: " + rateLabel,
+    "Words per chunk: " + s.chunkSize,
+    "Chunk mode: " + s.chunkMode,
+    "Comma mult: " + s.commaMult + " | Sentence mult: " + s.sentenceMult + " | Paragraph mult: " + s.paragraphMult,
+    "Slow long words: " + (s.longWordSlow ? "on (factor " + s.lenFactor + ")" : "off"),
+    "Pause after chunk: " + (s.pauseAfterChunk ? "on" : "off"),
+    "Countdown: " + (s.countdown ? s.countdown + "s" : "off"),
+    "Theme: " + s.theme,
+    "Font: " + s.fontFamily + " @ " + s.fontSize + "px | Align: " + s.align + " | Width: " + s.width + "px",
+    "Center-focus: " + (s.centerFocus ? "on" : "off") + " | Pivot: " + (s.pivot ? "on" : "off")
+  ];
+  const text = lines.join("\n");
+
+  const fallback = () => {
+    try{
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Settings copied");
+    }catch(e){ showToast("Copy failed"); }
+  };
+
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(() => showToast("Settings copied"), fallback);
+  } else {
+    fallback();
+  }
+}
+
+let toastTimer = null;
+function showToast(msg){
+  const t = app.els.toast;
+  t.textContent = msg;
+  t.classList.add("show");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+/* ============================ FULLSCREEN ============================ */
+function fullscreenElement(){
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+function toggleFullscreen(){
+  // Fullscreen the whole reader area (stage + progress + controls) so controls stay usable.
+  const el = app.els.readerArea;
+  if(!fullscreenElement()){
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if(req) Promise.resolve(req.call(el)).catch(() => {});
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if(exit) Promise.resolve(exit.call(document)).catch(() => {});
+  }
+}
+function onFullscreenChange(){
+  const active = !!fullscreenElement();
+  const btn = app.els.fullscreenBtn;
+  if(!btn) return;
+  btn.textContent = active ? "Exit fullscreen" : "Fullscreen";
+  btn.setAttribute("aria-pressed", active ? "true" : "false");
+}
+
+/* ============================ SETTINGS WIRING ============================ */
+let saveDebounce = null;
+function debouncedSave(){
+  if(saveDebounce) clearTimeout(saveDebounce);
+  saveDebounce = setTimeout(saveSettings, 150);
+}
+
+function wireSettingsControls(){
+  const s = app.settings, e = app.els;
+
+  // ---- Words per chunk (number <-> slider) ----
+  const setChunkSize = (val) => {
+    s.chunkSize = clamp(Math.round(Number(val) || 1), 1, 12);
+    e.chunkSizeNum.value = s.chunkSize;
+    e.chunkSizeRange.value = s.chunkSize;
+    rebuildChunksPreservingPosition();
+    updateTextStats();
+  };
+  e.chunkSizeNum.addEventListener("input", () => { setChunkSize(e.chunkSizeNum.value); debouncedSave(); });
+  e.chunkSizeRange.addEventListener("input", () => { setChunkSize(e.chunkSizeRange.value); debouncedSave(); });
+
+  // ---- Chunk mode ----
+  e.chunkMode.addEventListener("change", () => {
+    s.chunkMode = e.chunkMode.value;
+    rebuildChunksPreservingPosition();
+    updateTextStats();
+    debouncedSave();
+  });
+
+  // ---- WPM (number <-> slider) ----  live; no re-chunk needed
+  const setWpm = (val) => {
+    s.wpm = clamp(Math.round(Number(val) || 300), 60, 1200);
+    e.wpmNum.value = s.wpm;
+    e.wpmRange.value = s.wpm;
+    updateRateIndicator();
+    updateProgress();
+    updateTextStats();
+    rescheduleIfRunning();
+  };
+  e.wpmNum.addEventListener("input", () => { setWpm(e.wpmNum.value); debouncedSave(); });
+  e.wpmRange.addEventListener("input", () => { setWpm(e.wpmRange.value); debouncedSave(); });
+
+  // ---- Rate mode ----
+  e.rateMode.addEventListener("change", () => {
+    s.rateMode = e.rateMode.value;
+    updateRateIndicator();
+    updateProgress();
+    updateTextStats();
+    debouncedSave();
+  });
+
+  // ---- Pauses ----
+  e.commaMult.addEventListener("input", () => { s.commaMult = clamp(Number(e.commaMult.value) || 1, 1, 6); updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.sentenceMult.addEventListener("input", () => { s.sentenceMult = clamp(Number(e.sentenceMult.value) || 1, 1, 6); updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.paragraphMult.addEventListener("input", () => { s.paragraphMult = clamp(Number(e.paragraphMult.value) || 1, 1, 8); updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.longWordSlow.addEventListener("change", () => { s.longWordSlow = e.longWordSlow.checked; updateLongWordRows(); updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.lenFactor.addEventListener("input", () => { s.lenFactor = clamp(Number(e.lenFactor.value), 0, 1); updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.longWordThresh.addEventListener("input", () => { s.longWordThresh = clamp(Math.round(Number(e.longWordThresh.value) || DEFAULTS.longWordThresh), 3, 20); updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.pauseAfterChunk.addEventListener("change", () => { s.pauseAfterChunk = e.pauseAfterChunk.checked; updateProgress(); rescheduleIfRunning(); debouncedSave(); });
+  e.countdown.addEventListener("change", () => { s.countdown = Number(e.countdown.value) || 0; debouncedSave(); });
+
+  // ---- Display ----
+  e.fontSize.addEventListener("input", () => { s.fontSize = clamp(Math.round(Number(e.fontSize.value)), 18, 120); applyDisplayVars(); debouncedSave(); });
+  e.fontFamily.addEventListener("change", () => { s.fontFamily = e.fontFamily.value; applyDisplayVars(); debouncedSave(); });
+  e.align.addEventListener("change", () => { s.align = e.align.value; applyDisplayVars(); debouncedSave(); });
+  e.width.addEventListener("input", () => { s.width = clamp(Math.round(Number(e.width.value)), 240, 1100); applyDisplayVars(); debouncedSave(); });
+  e.centerFocus.addEventListener("change", () => { s.centerFocus = e.centerFocus.checked; applyDisplayVars(); debouncedSave(); });
+  e.pivot.addEventListener("change", () => { s.pivot = e.pivot.checked; updateDisplay(); debouncedSave(); });
+
+  // ---- Theme (header switch) ----
+  e.headerTheme.querySelectorAll("button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      s.theme = btn.dataset.themeVal;
+      applyTheme();
+      saveSettings();
+    });
+  });
+
+  // ---- Reset settings ----
+  e.resetSettings.addEventListener("click", () => {
+    try{ localStorage.removeItem(STORAGE_KEY); }catch(err){}
+    app.settings = Object.assign({}, DEFAULTS);
+    applySettingsToDOM();
+    rebuildChunksPreservingPosition();
+    updateTextStats();
+    saveSettings();
+    showToast("Settings reset");
+  });
+}
+
+/* ============================ CONTROL + TEXT WIRING ============================ */
+function wireEvents(){
+  const e = app.els;
+
+  // Reading controls
+  e.btnStart.addEventListener("click", startReading);
+  e.btnPause.addEventListener("click", togglePlayPause);
+  e.btnStop.addEventListener("click", stopReading);
+  e.btnRestart.addEventListener("click", restartReading);
+  e.btnBack.addEventListener("click", previousChunk);
+  e.btnForward.addEventListener("click", nextChunk);
+  e.btnReset.addEventListener("click", resetToBeginning);
+
+  // Text tools
+  e.btnClear.addEventListener("click", clearText);
+  e.btnDemo.addEventListener("click", loadDemoText);
+  e.btnClean.addEventListener("click", cleanPastedText);
+  e.btnCopySettings.addEventListener("click", copySettingsSummary);
+
+  // Textarea live stats (does NOT rebuild chunks until Start, but keeps stats fresh)
+  e.sourceText.addEventListener("input", () => {
+    app.runtime.rawText = e.sourceText.value;
+    updateTextStats();
+    updateButtons();
+  });
+
+  // Fullscreen
+  e.fullscreenBtn.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+
+  // Settings
+  wireSettingsControls();
+
+  // Practice question
+  e.practiceList.querySelectorAll("li").forEach(li => {
+    li.addEventListener("click", () => onPracticeChoice(li));
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", onKeyDown);
+}
+
+function isTyping(e){
+  const t = e.target;
+  const tag = t.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable;
+}
+
+function onKeyDown(e){
+  if(isTyping(e)) return;                       // don't hijack typing
+  if(e.ctrlKey || e.metaKey || e.altKey) return; // don't stomp browser shortcuts
+  switch(e.key){
+    case " ":
+    case "Spacebar":
+      e.preventDefault(); togglePlayPause(); break;
+    case "ArrowLeft":
+      e.preventDefault(); previousChunk(); break;
+    case "ArrowRight":
+      e.preventDefault(); nextChunk(); break;
+    case "r": case "R":
+      e.preventDefault(); restartReading(); break;
+    case "Escape":
+      stopReading(); break;
+    default: return;
+  }
+}
+
+/* ============================ PRACTICE QUESTION ============================ */
+let practiceAnswered = false;
+function onPracticeChoice(li){
+  const list = app.els.practiceList;
+  const isCorrect = li.dataset.correct === "true";
+  // clear previous marks
+  list.querySelectorAll("li").forEach(x => x.classList.remove("correct","wrong"));
+  if(isCorrect){
+    li.classList.add("correct");
+    app.els.practiceFeedback.textContent = "Correct — that's the main purpose of the passage.";
+  } else {
+    li.classList.add("wrong");
+    // reveal the correct one
+    const correct = list.querySelector('li[data-correct="true"]');
+    if(correct) correct.classList.add("correct");
+    app.els.practiceFeedback.textContent = "Not quite — the highlighted option is correct.";
+  }
+  practiceAnswered = true;
+}
+
+/* ============================ INIT ============================ */
+function cacheEls(){
+  const ids = [
+    "headerTheme","fullscreenBtn",
+    "chunkSizeNum","chunkSizeRange","chunkMode",
+    "wpmNum","wpmRange","rateMode","rateBadge","rateHelp",
+    "commaMult","sentenceMult","paragraphMult","longWordSlow","lenFactor","lenFactorRow","longWordThresh","longWordThreshRow","pauseAfterChunk","countdown",
+    "fontSize","fontFamily","align","width","centerFocus","pivot",
+    "resetSettings",
+    "readerArea","readerStage","rsvpDisplay","srStatus",
+    "progressBar","progressFill","indChunk","indWords","indPercent","indEta","indRate",
+    "btnStart","btnPause","btnStop","btnRestart","btnBack","btnForward","btnReset",
+    "ioPanel","sourceText","textStats","btnClear","btnDemo","btnClean","btnCopySettings",
+    "practiceArea","practiceList","practiceFeedback","toast"
+  ];
+  for(const id of ids) app.els[id] = $(id);
+}
+
+function init(){
+  cacheEls();
+  loadSettings();        // merge + validate + applySettingsToDOM
+  wireEvents();
+
+  // Seed demo text if textarea empty
+  if(!app.els.sourceText.value.trim()){
+    app.els.sourceText.value = DEMO_TEXT;
+  }
+  // Parse initial text -> chunks, idle (stopped) state
+  app.runtime.rawText = app.els.sourceText.value;
+  app.runtime.tokens = parseText(app.runtime.rawText);
+  buildChunks();
+  app.runtime.index = 0;
+  app.runtime.finished = false;
+
+  showHint("Press Start to begin reading.");
+  updateProgress();
+  updateTextStats();
+  updateButtons();
+}
+
+if(document.readyState === "loading"){
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
 </script>
+</body>
+</html>
